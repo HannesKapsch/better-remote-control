@@ -75,13 +75,44 @@ def image(path):
         print(f"IMAGE: {path}")
 
 
+def assist(problem, user_input, context):
+    """The script could not work out what the user meant: hand it to Claude, who can look and ask."""
+    me = os.path.abspath(__file__).replace("\\", "/")
+    return (f"CLAUDE-ASSIST: {problem}\nUser typed: /cm {user_input}\n{context}\n"
+            "Work out from the context above what the user most likely meant. In the user's language, say in one "
+            "short line what you found and ask them to confirm, naming the exact /cm command you would run "
+            "(if several fit, list the 2-3 best). Run nothing yet. After they confirm, run "
+            f"`python \"{me}\" <that command without /cm>` and handle its output like a /cm result.")
+
+
+def support(problem, details=""):
+    """Something failed: hand it to Claude like a support case - diagnose, explain, offer the fix."""
+    me = os.path.abspath(__file__).replace("\\", "/")
+    log_tail = ""
+    try:
+        with open(common.LOG_PATH, encoding="utf-8") as f:
+            log_tail = "".join(f.readlines()[-15:])
+    except OSError:
+        pass
+    return (f"CLAUDE-SUPPORT: {problem}\n"
+            + (f"Details: {details}\n" if details else "")
+            + f"App folder: {common.APP_DIR}\nCLI: {me}\nLog: {common.LOG_PATH}\nConfig: {common.CONFIG_PATH}\n"
+            + (f"Last log lines:\n{log_tail}" if log_tail else "Log: empty or missing.\n")
+            + "Act like a support engineer: find the cause yourself (read the log and the code, run read-only checks), "
+            "then tell the user in their language, in 2-3 short lines, what went wrong and how you would fix it. "
+            "Fix it only after they say yes - unless it is a harmless step like starting the app again "
+            f"(`python \"{me}\" start`). If the cause is a bug in Better Remote Control, say so and offer to fix the code.")
+
+
 def cmd_set(args):
     cfg = common.load_config()
     if len(args) < 2:
         return t("Usage: /cm set <key> <value>. Keys:") + " " + ", ".join(common.DEFAULTS)
     key, raw = args[0], " ".join(args[1:])
     if key not in common.DEFAULTS:
-        return t("Unknown key '{key}'. Keys:", key=key) + " " + ", ".join(common.DEFAULTS)
+        return assist(f"unknown setting '{key}'.", "set " + " ".join(args),
+                      "Settings (key = current value): " + ", ".join(f"{k}={v!r}" for k, v in cfg.items()
+                                                                     if k != "unlock_word"))
     d = common.DEFAULTS[key]
     try:
         if isinstance(d, bool):
@@ -95,7 +126,8 @@ def cmd_set(args):
         else:
             val = raw.replace("\\n", "\n")
     except ValueError:
-        return t("Invalid value for {key}: {raw}", key=key, raw=raw)
+        return assist(f"invalid value for '{key}'.", "set " + " ".join(args),
+                      f"{key} expects a {type(d).__name__} (current: {cfg[key]!r}).")
     if key == "mode" and val not in ("smart", "simple"):
         return t("mode is 'smart' or 'simple'.")
     if key == "lang" and val not in ("auto", "en", "de"):
@@ -128,7 +160,8 @@ def cmd_schedule(args):
             cfg["schedule_on"] = hm(args[0])
             cfg["schedule_off"] = hm(args[1]) if len(args) > 1 else ""
         except ValueError:
-            return "Format: /cm schedule 07:30 [14:00]"
+            return assist("could not read the times.", "schedule " + " ".join(args),
+                          "Format: /cm schedule <start HH:MM> [<end HH:MM>] | off. Days: Mon-Fri (setting schedule_days).")
         cfg["schedule_enabled"] = True
     common.save_config(cfg)
     common.request("reload")
@@ -145,7 +178,13 @@ def cmd_kill(args):
                        encoding="oem", errors="replace")
     if r.returncode == 0:
         return t("{name}: close requested ({n} windows/processes).", name=name, n=r.stdout.count(chr(10)) or 1)
-    return f"{name}: {(r.stderr or r.stdout).strip() or t('not found')}"
+    import csv
+    import io
+    out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, encoding="oem",
+                         errors="replace", creationflags=0x08000000).stdout
+    running = sorted({row[0] for row in csv.reader(io.StringIO(out)) if row and row[0].lower() not in common.PROTECTED})
+    return assist(f"no running app called {name}.", "kill " + " ".join(args),
+                  "Running programs: " + ", ".join(running))
 
 
 INVENTORY_PS = r"""
@@ -167,7 +206,7 @@ def cmd_setup():
     try:
         inv = json.loads(r.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
-        return t("Could not read the hardware.")
+        return support("reading the hardware list failed.", (r.stderr or r.stdout).strip()[:400])
     cfg = common.load_config()
     lines = ["SETUP - detected hardware:"] + [f"- {k}: {v}" for k, v in inv.items() if v]
     lines.append(f"Current: monitor_w={cfg['monitor_w']} (per screen), monitor_w_each={cfg['monitor_w_each']}, "
@@ -181,6 +220,12 @@ def cmd_setup():
     return "\n".join(lines)
 
 
+def _chat_context(rows):
+    return "Chats (newest first, RC switch | title): " + "; ".join(
+        f"{'auto' if r.get('remoteControlUserEnabled') is None else ('on' if r['remoteControlUserEnabled'] else 'off')}"
+        f" | {r.get('title') or '?'}" for r in rows[:60])
+
+
 def cmd_rc(args):
     import sessions
     action = args[0].lower() if args and args[0].lower() in ("on", "off", "an", "aus") else ""
@@ -191,6 +236,8 @@ def cmd_rc(args):
         return t("No Claude Code sessions found on this PC.")
     if not action:
         shown = sessions.pick(rows, sel) if sel else rows[:15]
+        if not shown:
+            return assist(f"no chat title contains '{sel}'.", "rc " + " ".join(args), _chat_context(rows))
         lines = [t("Chats (newest first) - RC = Remote Control switch:")]
         for r in shown:
             flag = r.get("remoteControlUserEnabled")
@@ -200,11 +247,13 @@ def cmd_rc(args):
         lines.append(t("Switch on: /cm rc on all | /cm rc on 5 (newest 5) | /cm rc on <part of the title>"))
         return "\n".join(lines)
     targets = sessions.pick(rows, sel or "all")
+    if not targets:
+        return assist(f"no chat title contains '{sel}'.", "rc " + " ".join(args), _chat_context(rows))
     want = action == "on"
     # a missing flag means "app default": switch it explicitly either way (an "on" for a live link is a no-op)
     targets = [r for r in targets if r.get("remoteControlUserEnabled") is None or bool(r["remoteControlUserEnabled"]) != want]
     if not targets:
-        return t("Nothing to do: all matching chats already have Remote Control {state}.", state=action)
+        return t("Nothing to do: all matching chats already have Remote Control {state}.", state=t(action))
     lines = [f"RC-INSTRUCTIONS: the user asked to turn Remote Control {action} for these {len(targets)} chats. "
              f"Call mcp__ccd_session_mgmt__set_remote_control once per line with enabled={str(want).lower()} "
              "(skip none, no other tools, no list_sessions). Then reply with one short line in the user's "
@@ -217,20 +266,27 @@ def cmd_switch(args):
     import sessions
     acc = sessions.hotswitch_accounts()
     if acc is None:
-        return t("Hotswitch is not installed. It switches Claude accounts: github.com/HannesKapsch/claude-hotswitch")
+        return support("Hotswitch was not found or did not answer (it is needed for /cm switch).",
+                       "Expected in ~/.claude/plugins/marketplaces/hotswitch/scripts or the plugin cache. "
+                       "Project: github.com/HannesKapsch/claude-hotswitch")
     names = [a["name"] for a in acc.get("accounts", [])]
     if not args:
         return t("Accounts: {list} (active: {active}). Use: /cm switch <account> [other chats]",
                  list=", ".join(f"{a['name']} ({a.get('label', '')})" for a in acc["accounts"]), active=acc.get("active"))
     target = args[0]
     if target not in names:
-        return t("Unknown account '{a}'. Accounts: {list}", a=target, list=", ".join(names))
+        return assist(f"no saved account called '{target}'.", "switch " + " ".join(args),
+                      "Accounts (name = shown as): " + ", ".join(f"{a['name']} = {a.get('label', '')}"
+                                                                 for a in acc["accounts"]) + f"; active: {acc.get('active')}")
     if target == acc.get("active"):
         return t("'{a}' is already signed in.", a=target)
     extra = []
     rows = sessions.current_sessions()
     for sel in args[1:]:
-        extra += [r for r in sessions.pick(rows, sel) if r not in extra]
+        found = sessions.pick(rows, sel)
+        if not found:
+            return assist(f"no chat title contains '{sel}'.", "switch " + " ".join(args), _chat_context(rows))
+        extra += [r for r in found if r not in extra]
     me = os.path.abspath(__file__).replace("\\", "/")
     lines = [
         f"SWITCH-INSTRUCTIONS: the user asked to switch the Claude account to '{target}' and take this chat"
@@ -255,7 +311,7 @@ def cmd_switch_go(args):
     target, me, more = args[0], args[1], args[2:]
     entry = sessions.find(me)
     if not entry or not entry.get("cliSessionId"):
-        return t("This chat was not found on disk - switch cancelled.")
+        return support("account switch cancelled: this chat's entry was not found on disk.", f"session id: {me}")
     extra_cli = [e["cliSessionId"] for e in (sessions.find(i) for i in more) if e and e.get("cliSessionId")]
     pending = {"account": target, "resume": extra_cli, "ts": time.time()}
     os.makedirs(common.HOME, exist_ok=True)
@@ -263,7 +319,7 @@ def cmd_switch_go(args):
         json.dump(pending, f)
     r = sessions.hotswitch_transfer(target, entry["cliSessionId"])
     if r.returncode != 0:
-        return t("Hotswitch could not start: {e}", e=(r.stdout + r.stderr).strip()[:200])
+        return support("Hotswitch could not start the account switch.", (r.stdout + r.stderr).strip()[:600])
     return t("Switching to '{a}' - Claude restarts in a moment.", a=target)
 
 
@@ -297,7 +353,7 @@ def main():
     known = {"rc", "switch", "switch-go", "setup", "report", "on", "off", "toggle", "status", "test", "start", "restart", "apps", "energy", "screen", "kill",
              "set", "config", "schedule", "log"}
     if cmd not in known:
-        print(t("Unknown: '{cmd}'.", cmd=first) + "\n" + help_text())
+        print(assist(f"'{first}' is not a /cm command.", " ".join(argv), "Commands:\n" + help_text()))
         return 2
     if cmd == "restart":
         was = (common.request("status", timeout=2) or {}).get("active")
@@ -305,7 +361,7 @@ def main():
             common.request("quit")
             time.sleep(1.5)
     if not ensure_daemon():
-        print(t("Error: the Claude Mode app does not start (log: ~/.claude-mode/claude-mode.log)."))
+        print(support("the background app does not start (no answer on 127.0.0.1:47823)."))
         return 1
 
     if cmd == "start":
@@ -315,8 +371,13 @@ def main():
             common.request("on")
         print(t("Claude Mode app restarted (Claude Mode back on).") if was else t("Claude Mode app restarted."))
     elif cmd in ("on", "off", "toggle", "test"):
-        r = common.request(cmd, args[0] if cmd == "on" and args else "") or {"message": t("No answer.")}
-        print(r.get("message"))
+        r = common.request(cmd, args[0] if cmd == "on" and args else "")
+        if r is None:
+            print(support(f"the background app did not answer the '{cmd}' command."))
+        elif not r.get("ok", True):
+            print(support(f"the '{cmd}' command failed.", r.get("message", "")))
+        else:
+            print(r.get("message"))
     elif cmd == "status":
         import report
         text, path = report.status(num(args, 15, 1, 7 * 24 * 60), common.request("status"))
@@ -367,5 +428,17 @@ def main():
     return 0
 
 
+def run():
+    try:
+        return main()
+    except SystemExit:
+        raise
+    except Exception as e:
+        import traceback
+        tb = traceback.format_exc().strip().splitlines()
+        print(support(f"/cm {' '.join(sys.argv[1:])} crashed: {e!r}", "\n".join(tb[-12:])))
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())

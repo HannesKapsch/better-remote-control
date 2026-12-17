@@ -249,7 +249,8 @@ def status(minutes, st, image=True):
     try:
         plt = _setup_mpl()
     except ImportError:
-        return text + " | " + t("(No image: matplotlib is missing)"), None
+        return text + "\nCLAUDE-SUPPORT: no chart image - the Python package matplotlib is missing. Offer to install it " \
+            "(`python -m pip install --user matplotlib`) and ask first.", None
 
     keys = ["cpu_w", "gpu_w", "rest_w", "mon_w", "total_w", "cpu", "ram", "gpu_util", "net_down", "net_up"]
     b = _bucket(rows, keys)
@@ -477,7 +478,8 @@ def screenshot():
     try:
         from PIL import ImageGrab
     except ImportError:
-        return t("No screenshot: Pillow is missing."), None
+        return ("CLAUDE-SUPPORT: no screenshot - the Python package Pillow is missing. Offer to install it "
+                "(`python -m pip install --user Pillow`) and ask first."), None
     img = ImageGrab.grab(all_screens=True)
     if img.width > 2400:
         img = img.resize((2400, int(img.height * 2400 / img.width)))

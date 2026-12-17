@@ -39,6 +39,7 @@ Better Remote Control fixes all of that from the phone:
 | ⏱️ **Timers & schedules** | `/cm on 390` ends by itself; `/cm schedule 07:30 14:00` every weekday. |
 | 🧹 **Smart mode** | Someone bumps the keyboard while cleaning? Keys are swallowed (nothing lands in your chat), a short notice appears, the screens go dark again. |
 | 💬 **Ask in your own words** | `/cm help <problem>` answers with the right command. |
+| 🛟 **Built-in support** | Typo, unknown name or a real error? Claude takes over like a support agent: it looks things up, explains, and offers the fix. |
 | 🪶 **Token-light** | Local scripts do the measuring and drawing; Claude passes on a line and one image. |
 
 ## `/cm help` – just describe what you want
@@ -62,6 +63,27 @@ Better Remote Control fixes all of that from the phone:
 
   /cm apps 30 – CPU, RAM and watts per app over the last 30 minutes.
 ```
+
+## When something doesn't work, Claude takes over
+
+`/cm` never just prints an error. If the script can't tell what you meant, or something fails, it hands the case
+to Claude together with the context – your chats, accounts, settings, running programs, the log:
+
+```text
+› /cm switch alex
+  There's no account named "alex" – but your account "work" shows up as "Alex · Pro".
+  Switch to it with /cm switch work?
+
+› /cm set price 30
+  The setting is called price_ct (cents per kWh). Run /cm set price_ct 30?
+
+› /cm status
+  The background app isn't answering. The log shows it stopped after a Windows update;
+  I've started it again – here's your status: …
+```
+
+Unclear input → Claude suggests the right command and asks before running it. A real failure → Claude
+reads the log and the code, finds the cause and offers the fix; it only changes things after you say yes.
 
 ## Remote Control for all your chats
 
@@ -149,6 +171,7 @@ summary tells you what it saved and whether the internet dropped while you were 
 | `/cm set <key> <value>` · `/cm config` | change / show any setting remotely |
 | `/cm setup` | detect your hardware; Claude looks up its power draw and stores it |
 | `/cm help [problem]` | list commands, or describe a problem and get the right one |
+| *anything unclear or failing* | Claude takes over: suggests the right command or diagnoses the error |
 | `/cm log [n]` · `/cm settings` · `/cm restart` | events · settings window on the PC · restart the app |
 
 ## How power is measured

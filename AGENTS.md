@@ -28,7 +28,9 @@ for all chats, account switching with Hotswitch, power/app charts, screenshots, 
 - Same commands from a shell: `python app/ctl.py <command> [args]`. Output is short text in the UI language
   (English or German, config `lang`); a line `IMAGE: <path>` names a PNG to show or send to the user.
 - Some outputs are instructions for the agent running the slash command, marked `RC-INSTRUCTIONS`,
-  `SWITCH-INSTRUCTIONS`, `SETUP-INSTRUCTIONS` or `HELP-QUESTION`. Follow them exactly. `rc` and `switch` use the
+  `SWITCH-INSTRUCTIONS`, `SETUP-INSTRUCTIONS`, `HELP-QUESTION`, `CLAUDE-ASSIST` (input not understood: use the
+  given context, suggest the command, ask first) or `CLAUDE-SUPPORT` (something failed: diagnose from the log and
+  code, explain, offer the fix, change things only after the user agrees). Follow them exactly. `rc` and `switch` use the
   Claude desktop app's session tools (`mcp__ccd_session_mgmt__set_remote_control`, `get_session`); outside the
   desktop app they cannot run.
 - **Warn the user before `on`/`test`:** the screens go dark and, in smart mode, the keyboard is locked until
