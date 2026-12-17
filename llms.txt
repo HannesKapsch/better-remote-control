@@ -7,3 +7,4 @@
 - [Command file](commands/cm.md): the `/cm` slash command
 - [CLI](app/ctl.py): `python app/ctl.py <command>` – same commands from a shell
 - [Hotswitch](https://github.com/HannesKapsch/claude-hotswitch): optional, for `/cm switch`
+- Credits: built by Hannes Kapsch with Claude (Anthropic) as co-author
