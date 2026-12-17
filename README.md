@@ -4,6 +4,8 @@
 
 **Keep Claude Code Remote Control on 24/7 – with a clear conscience.**
 
+A Remote Control companion for Claude Code and the Claude Desktop app on Windows.
+
 Your PC at home becomes a lean, screens-off Claude machine that you run entirely from your phone:
 Remote Control for all your chats, account switching, live power and app charts, screenshots, timers
 and schedules. One command: `/cm`.
@@ -213,6 +215,10 @@ Language: English or German, following the Claude app's language (`/cm set lang 
 
 > **Unofficial.** Not made by or affiliated with Anthropic. `/cm rc` and `/cm switch` use the Claude desktop
 > app's session controls and Hotswitch, which rely on the app's current behavior and may change with updates.
+
+## Keywords
+
+Claude Code Remote Control · use Claude Code from your phone · Claude Desktop Windows · keep Claude running while away · turn off monitors while Claude works · Windows power saving for AI agents · Claude Code plugin · Remote Control for all sessions · switch Claude accounts · Claude Code energy usage · AFK mode · screen off, PC awake · Claude mobile app remote coding
 
 ## Credits
 
