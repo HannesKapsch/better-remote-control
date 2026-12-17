@@ -1,7 +1,7 @@
 ---
 description: Better Remote Control - screens off, power, chats, accounts (/cm help)
 argument-hint: "[on|off|status [min]|report|rc|switch|help]"
-allowed-tools: Bash(python:*), Read, Grep, SendUserFile, WebSearch, mcp__ccd_session_mgmt__set_remote_control, mcp__ccd_session_mgmt__get_session
+allowed-tools: Bash(python:*), Read, Grep, SendUserFile, WebSearch, mcp__ccd_session_mgmt__set_remote_control, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions
 ---
 
 !`python "${CLAUDE_PLUGIN_ROOT}/app/ctl.py" $ARGUMENTS`

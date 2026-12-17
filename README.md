@@ -88,23 +88,24 @@ reads the log and the code, finds the cause and offers the fix; it only changes 
 ## Remote Control for all your chats
 
 New chats can connect to Remote Control by themselves (a setting in the Claude app), but older ones stay
-off – so from your phone you only see some of them. `/cm rc` lists your chats with their Remote Control
-switch and turns it on or off:
+off – so from your phone you only see some of them. `/cm rc` shows your chats with their **live** Remote
+Control state (read from the Claude app itself) and turns it on or off:
 
 ```text
 › /cm rc
-  RC auto · Website redesign
-  RC on   · Weather app
-  RC off  · Physics homework
-  RC off  · Discord bot
+  RC on  · Website redesign (website)
+  RC off · Weather app (weather-app)
+  RC off · Physics homework (school)
   …
-› /cm rc on all        → every chat reachable from the phone
-› /cm rc on 5          → the 5 newest
-› /cm rc on weather    → chats whose title contains "weather"
-› /cm rc off old       → and off again
+› /cm rc on all          → every chat reachable from the phone
+› /cm rc on 5            → the 5 most recently active
+› /cm rc on weather      → by title or project folder
+› /cm rc on wether ap    → typo? Claude finds "Weather app" (and asks if it isn't sure)
+› /cm rc off physics     → and off again
 ```
 
-Claude flips the switches through the Claude desktop app's own session controls – no files are edited.
+Claude reads and flips the switches through the Claude desktop app's own session controls – no files are
+edited, and a chat that isn't open yet connects a moment later.
 
 ## Switch accounts and keep going (with Hotswitch)
 
@@ -117,7 +118,7 @@ installed, one command moves you over – from your phone:
 › /cm switch work weather "discord bot"
 ```
 
-1. Claude switches Remote Control on for the other chats you named (so the switch goes with them).
+1. Claude finds the other chats you named (by title or folder) and switches Remote Control on for them.
 2. Hotswitch closes the Claude app, signs in to `work` and reopens **this chat** in that account.
 3. Better Remote Control then opens the other chats you named in the new account too.
 4. You switch the account in the Claude app on your phone – and continue right where you were.

@@ -221,45 +221,38 @@ def cmd_setup():
 
 
 def _chat_context(rows):
-    return "Chats (newest first, RC switch | title): " + "; ".join(
-        f"{'auto' if r.get('remoteControlUserEnabled') is None else ('on' if r['remoteControlUserEnabled'] else 'off')}"
-        f" | {r.get('title') or '?'}" for r in rows[:60])
+    return "Chats (newest first, title | folder): " + "; ".join(
+        f"{r.get('title') or '?'} | {os.path.basename(r.get('cwd') or '')}" for r in rows[:60])
+
+
+RC_SELECT = ("Selection '{sel}': 'all' = every chat; a number N = the N most recently active; otherwise match it "
+             "against title and folder (cwd) - forgive typos, and if several or none fit clearly, list the likely "
+             "ones and ask before changing anything.")
 
 
 def cmd_rc(args):
-    import sessions
+    """The desktop app is the only reliable source for Remote Control (the flags in its session files go stale),
+    so Claude reads and switches it through the app's own session tools."""
     action = args[0].lower() if args and args[0].lower() in ("on", "off", "an", "aus") else ""
     action = {"an": "on", "aus": "off"}.get(action, action)
     sel = " ".join(args[1:] if action else args).strip()
-    rows = sessions.current_sessions()
-    if not rows:
-        return t("No Claude Code sessions found on this PC.")
+    head = ("RC-INSTRUCTIONS: Call mcp__ccd_session_mgmt__list_sessions with limit 50 (not archived). "
+            "Remote Control state per chat = remoteControlActive (true = on). This chat itself is not in that list.")
     if not action:
-        shown = sessions.pick(rows, sel) if sel else rows[:15]
-        if not shown:
-            return assist(f"no chat title contains '{sel}'.", "rc " + " ".join(args), _chat_context(rows))
-        lines = [t("Chats (newest first) - RC = Remote Control switch:")]
-        for r in shown:
-            flag = r.get("remoteControlUserEnabled")
-            rc = "auto" if flag is None else ("on  " if flag else "off ")
-            lines.append(f"RC {rc} · {(r.get('title') or '?')[:48]}")
-        lines.append(t("auto = follows the app setting (new chats connect by themselves)."))
-        lines.append(t("Switch on: /cm rc on all | /cm rc on 5 (newest 5) | /cm rc on <part of the title>"))
-        return "\n".join(lines)
-    targets = sessions.pick(rows, sel or "all")
-    if not targets:
-        return assist(f"no chat title contains '{sel}'.", "rc " + " ".join(args), _chat_context(rows))
+        return "\n".join([
+            head,
+            "Show the user a compact list in their language, newest first, one line per chat: 'RC on/off · title "
+            "(folder name)'" + (f", only chats matching: {RC_SELECT.format(sel=sel)}" if sel else ", at most 15 chats")
+            + ". Then one line: switch with /cm rc on|off <all | N | title or folder>. No other tools."])
     want = action == "on"
-    # a missing flag means "app default": switch it explicitly either way (an "on" for a live link is a no-op)
-    targets = [r for r in targets if r.get("remoteControlUserEnabled") is None or bool(r["remoteControlUserEnabled"]) != want]
-    if not targets:
-        return t("Nothing to do: all matching chats already have Remote Control {state}.", state=t(action))
-    lines = [f"RC-INSTRUCTIONS: the user asked to turn Remote Control {action} for these {len(targets)} chats. "
-             f"Call mcp__ccd_session_mgmt__set_remote_control once per line with enabled={str(want).lower()} "
-             "(skip none, no other tools, no list_sessions). Then reply with one short line in the user's "
-             "language: how many changed, and any that were refused."]
-    lines += [f"{r['sessionId']} | {(r.get('title') or '?')[:60]}" for r in targets]
-    return "\n".join(lines)
+    return "\n".join([
+        head,
+        RC_SELECT.format(sel=sel or "all"),
+        f"For every selected chat whose remoteControlActive is not already {str(want).lower()}, call "
+        f"mcp__ccd_session_mgmt__set_remote_control with session_id = its sessionId, session = its label, "
+        f"enabled = {str(want).lower()}. A chat that is not live may need a moment to connect - that's fine.",
+        "Then reply in one short line in the user's language: which chats changed, which were already "
+        f"{action}, which were refused (and why, briefly). No other tools."])
 
 
 def cmd_switch(args):
@@ -280,27 +273,22 @@ def cmd_switch(args):
                                                                  for a in acc["accounts"]) + f"; active: {acc.get('active')}")
     if target == acc.get("active"):
         return t("'{a}' is already signed in.", a=target)
-    extra = []
-    rows = sessions.current_sessions()
-    for sel in args[1:]:
-        found = sessions.pick(rows, sel)
-        if not found:
-            return assist(f"no chat title contains '{sel}'.", "switch " + " ".join(args), _chat_context(rows))
-        extra += [r for r in found if r not in extra]
+    extra = args[1:]
     me = os.path.abspath(__file__).replace("\\", "/")
     lines = [
         f"SWITCH-INSTRUCTIONS: the user asked to switch the Claude account to '{target}' and take this chat"
-        + (f" plus {len(extra)} other chats" if extra else "") + " along. Do exactly this:",
+        + (f" plus these other chats along: {', '.join(repr(x) for x in extra)}" if extra else " along") + ". Do exactly this:",
         "1. Call mcp__ccd_session_mgmt__get_session with session_id \"self\" and note its sessionId.",
     ]
     if extra:
-        lines.append("2. Call mcp__ccd_session_mgmt__set_remote_control enabled=true for each of these "
-                     "(so the switch is carried along): " + ", ".join(r["sessionId"] for r in extra))
+        lines.append("2. Call mcp__ccd_session_mgmt__list_sessions (limit 50) and find each named chat by title or "
+                     "folder (forgive typos; if one is unclear, ask the user and stop here). For each found chat call "
+                     "mcp__ccd_session_mgmt__set_remote_control enabled=true (session = its label) and note its sessionId.")
     lines.append(f"3. Tell the user in one short line, in their language: Claude restarts now signed in as "
                  f"'{target}'; in about 30 s switch the account in the Claude app on the phone, then this chat "
                  "continues there. This chat ends here.")
-    lines.append(f"4. As the very last step run: python \"{me}\" switch-go {target} <that sessionId> "
-                 + " ".join(r["sessionId"] for r in extra))
+    lines.append(f"4. As the very last step run: python \"{me}\" switch-go {target} <this chat's sessionId>"
+                 + (" <the other chats' sessionIds>" if extra else ""))
     return "\n".join(lines)
 
 
