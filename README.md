@@ -190,6 +190,10 @@ Language: English or German, following the Claude app's language (`/cm set lang 
 > **Unofficial.** Not made by or affiliated with Anthropic. `/cm rc` and `/cm switch` use the Claude desktop
 > app's session controls and Hotswitch, which rely on the app's current behavior and may change with updates.
 
+## Credits
+
+Built by Hannes Kapsch together with [Claude](https://claude.com/claude-code) (Anthropic), who co-wrote the code and docs.
+
 ## License
 
 [MIT](LICENSE) © Hannes Kapsch
