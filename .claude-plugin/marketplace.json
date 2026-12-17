@@ -1,0 +1,14 @@
+{
+  "name": "better-remote-control",
+  "description": "Better Remote Control for Claude Code on Windows",
+  "owner": {
+    "name": "Hannes Kapsch"
+  },
+  "plugins": [
+    {
+      "name": "better-remote-control",
+      "source": "./",
+      "description": "Keep Claude Code Remote Control on 24/7 with a clear conscience: /cm turns your Windows PC into a lean, screens-off Claude machine you run from your phone - Remote Control for all chats, account switching with Hotswitch, power and app charts, screenshots, timers, schedules."
+    }
+  ]
+}

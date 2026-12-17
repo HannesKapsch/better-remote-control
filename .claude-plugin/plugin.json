@@ -1,0 +1,23 @@
+{
+  "name": "better-remote-control",
+  "version": "1.2.0",
+  "description": "Keep Claude Code Remote Control on 24/7 with a clear conscience: /cm turns your Windows PC into a lean, screens-off Claude machine you run from your phone - Remote Control for all chats, account switching with Hotswitch, power and app charts, screenshots, timers, schedules.",
+  "author": {
+    "name": "Hannes Kapsch",
+    "url": "https://github.com/HannesKapsch"
+  },
+  "license": "MIT",
+  "keywords": [
+    "claude",
+    "claude-code",
+    "remote-control",
+    "windows",
+    "power-saving",
+    "energy",
+    "afk",
+    "monitor",
+    "hotswitch"
+  ],
+  "homepage": "https://github.com/HannesKapsch/better-remote-control",
+  "repository": "https://github.com/HannesKapsch/better-remote-control"
+}

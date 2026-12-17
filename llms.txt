@@ -1,0 +1,9 @@
+# Better Remote Control
+
+> Keep Claude Code Remote Control on 24/7 with a clear conscience. A Windows companion app + Claude Code plugin: `/cm` turns the PC into a lean, screens-off Claude machine you run from your phone – Remote Control for all chats (`/cm rc`), account switching with Hotswitch (`/cm switch`), power and per-app charts, screenshots, timers and schedules. Smart mode ignores accidental key presses.
+
+- [README](README.md): features, commands, how power is measured, install
+- [AGENTS.md](AGENTS.md): exact install and usage steps for AI agents
+- [Command file](commands/cm.md): the `/cm` slash command
+- [CLI](app/ctl.py): `python app/ctl.py <command>` – same commands from a shell
+- [Hotswitch](https://github.com/HannesKapsch/claude-hotswitch): optional, for `/cm switch`
